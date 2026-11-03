@@ -66,11 +66,29 @@ const jobSchema = new mongoose.Schema(
       enum: ['active', 'closed'],
       default: 'active',
     },
+    // --- SOFT DELETE FIELDS ---
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+// --- VIRTUAL: Days remaining for job recovery ---
+jobSchema.virtual('daysRemainingForRecovery').get(function () {
+  if (!this.isDeleted || !this.deletedAt) return null;
+  const daysElapsed = Math.floor((Date.now() - this.deletedAt) / (1000 * 60 * 60 * 24));
+  return Math.max(0, 30 - daysElapsed);
+});
+
+jobSchema.set('toJSON', { virtuals: true });
 
 const Job = mongoose.model('Job', jobSchema);
 

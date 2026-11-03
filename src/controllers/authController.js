@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
+const AppError = require('../utils/AppError');
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -10,8 +11,7 @@ const register = async (req, res) => {
   const userExists = await User.findOne({ email });
 
   if (userExists) {
-    res.status(400);
-    throw new Error('A user with that email already exists');
+    throw new AppError('A user with that email already exists', 400);
   }
 
   const user = await User.create({ name, email, password });
@@ -37,8 +37,7 @@ const login = async (req, res) => {
   const user = await User.findOne({ email }).select('+password');
 
   if (!user || !(await user.matchPassword(password))) {
-    res.status(401);
-    throw new Error('Invalid email or password');
+    throw new AppError('Invalid email or password', 401);
   }
 
   res.status(200).json({
