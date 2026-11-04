@@ -1,5 +1,6 @@
 const Job = require('../models/Job');
 const AppError = require('../utils/AppError');
+const Application = require('../models/Application');
 
 // Fields a recruiter is allowed to change through the update endpoint.
 // Anything else in req.body (like isDeleted or postedBy) is ignored.
@@ -19,16 +20,7 @@ const UPDATABLE_FIELDS = [
 // @route   POST /api/jobs
 // @access  Private/Admin
 const createJob = async (req, res) => {
-  const {
-    title,
-    company,
-    location,
-    description,
-    salary,
-    type,
-    experience,
-    skills,
-  } = req.body;
+  const { title, company, location, description, salary, type, experience, skills } = req.body;
 
   const job = await Job.create({
     title,
@@ -151,15 +143,10 @@ const recoverJob = async (req, res) => {
     throw new AppError('Deleted job not found', 404);
   }
 
-  const daysElapsed = Math.floor(
-    (Date.now() - job.deletedAt) / (1000 * 60 * 60 * 24)
-  );
+  const daysElapsed = Math.floor((Date.now() - job.deletedAt) / (1000 * 60 * 60 * 24));
 
   if (daysElapsed > 30) {
-    throw new AppError(
-      'Recovery period has expired, job cannot be restored',
-      400
-    );
+    throw new AppError('Recovery period has expired, job cannot be restored', 400);
   }
 
   job.isDeleted = false;
@@ -173,7 +160,7 @@ const recoverJob = async (req, res) => {
   });
 };
 
-// @desc    Permanently delete a job (only the recruiter who posted it)
+// @desc    Permanently delete a job and all its applications
 // @route   DELETE /api/jobs/:id/permanent
 // @access  Private/Admin
 const permanentDeleteJob = async (req, res) => {
@@ -186,11 +173,14 @@ const permanentDeleteJob = async (req, res) => {
     throw new AppError('Job not found', 404);
   }
 
+  // Delete the applications first, then the job itself
+  const removed = await Application.deleteMany({ job: job._id });
   await job.deleteOne();
 
   res.status(200).json({
     success: true,
-    message: 'Job permanently deleted',
+    message: 'Job and its applications permanently deleted',
+    applicationsRemoved: removed.deletedCount,
   });
 };
 
