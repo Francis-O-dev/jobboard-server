@@ -11,29 +11,33 @@ const {
 } = require('../controllers/jobController');
 const { applyForJob } = require('../controllers/applicationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { idRule } = require('../validators/commonValidators');
+const { createJobRules, updateJobRules } = require('../validators/jobValidators');
+const { applyRules } = require('../validators/applicationValidators');
 
 const router = express.Router();
 
-// --- PUBLIC ROUTES ---
+const adminOnly = [protect, authorize('admin')];
+const userOnly = [protect, authorize('user')];
+
+// --- PUBLIC ---
 router.get('/', getJobs);
 
-// --- ADMIN SPECIFIC ROUTES (must come before /:id) ---
-// /trash is a specific path — if it came after /:id, Express would
-// treat the word "trash" as a job ID and never reach this handler
-router.get('/trash', protect, authorize('admin'), getJobTrash);
+// --- ADMIN (fixed path before /:id) ---
+router.get('/trash', ...adminOnly, getJobTrash);
 
-// --- PUBLIC PARAMETERISED ROUTE ---
-router.get('/:id', getJob);
+// --- PUBLIC (parameterised) ---
+router.get('/:id', idRule, validate, getJob);
 
-// --- ADMIN PARAMETERISED ROUTES ---
-router.post('/', protect, authorize('admin'), createJob);
-router.put('/:id', protect, authorize('admin'), updateJob);
-router.put('/:id/recover', protect, authorize('admin'), recoverJob);
-router.delete('/:id', protect, authorize('admin'), deleteJob);
-router.delete('/:id/permanent', protect, authorize('admin'), permanentDeleteJob);
+// --- ADMIN (parameterised) ---
+router.post('/', ...adminOnly, createJobRules, validate, createJob);
+router.put('/:id', ...adminOnly, idRule, updateJobRules, validate, updateJob);
+router.put('/:id/recover', ...adminOnly, idRule, validate, recoverJob);
+router.delete('/:id', ...adminOnly, idRule, validate, deleteJob);
+router.delete('/:id/permanent', ...adminOnly, idRule, validate, permanentDeleteJob);
 
-// --- USER ROUTES ---
-// authorize('user') prevents admins from applying for jobs
-router.post('/:id/apply', protect, authorize('user'), applyForJob);
+// --- USER ---
+router.post('/:id/apply', ...userOnly, idRule, applyRules, validate, applyForJob);
 
 module.exports = router;
